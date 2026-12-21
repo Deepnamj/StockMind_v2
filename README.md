@@ -30,6 +30,14 @@ uvicorn src.hitl.api:app --reload
 ```
 Open http://127.0.0.1:8000
 
+## Testing
+```powershell
+pytest                      # offline: fake model and fake market data
+python -m evals.run_eval    # live golden-set evaluation, needs GEMINI_API_KEY
+python -m scripts.manual.check_mcp   # manual live checks
+```
+GitHub Actions runs the offline tests on every push.
+
 ## MCP tools
 The MCP server exposes:
 - `search_companies`
@@ -61,6 +69,8 @@ StockMind/
 │   │   ├── api.py
 │   │   └── static/index.html
 │   └── mcp_servers/stock_server.py
+├── evals/
+├── scripts/manual/
 ├── tests/
 ├── .env.example
 ├── requirements.txt
