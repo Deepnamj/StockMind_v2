@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,8 +13,10 @@ from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 
 from src.hitl.graph import build_stockmind_graph
+from src.reliability import normalize_symbol
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
@@ -54,8 +57,9 @@ async def search_companies(q: str):
 
 @app.get("/api/company/{symbol}")
 async def company_overview(symbol: str):
-    symbol = symbol.upper().strip()
-    if not symbol.replace(".", "").replace("-", "").isalnum():
+    try:
+        symbol = normalize_symbol(symbol)
+    except ValueError:
         raise HTTPException(status_code=400, detail="Invalid ticker symbol.")
 
     tool_names = [
@@ -100,10 +104,11 @@ async def chat(request: ChatRequest):
             }
 
         messages = result.get("messages", [])
-        reply = messages[-1].content if messages else "I could not generate a response."
+        reply = message_text(messages[-1].content) if messages else "I could not generate a response."
         return {"thread_id": thread_id, "status": "completed", "reply": reply}
-    except Exception as error:
-        raise HTTPException(status_code=500, detail=f"Agent request failed: {error}")
+    except Exception:
+        logger.exception("Agent request failed")
+        raise HTTPException(status_code=500, detail="Agent request failed. Please try again.")
 
 @app.post("/api/approve")
 async def approve(request: ApprovalRequest):
@@ -111,6 +116,10 @@ async def approve(request: ApprovalRequest):
         raise HTTPException(status_code=400, detail="Decision must be approve or reject.")
 
     config = {"configurable": {"thread_id": request.thread_id}}
+    snapshot = await app.state.graph.aget_state(config)
+    if not snapshot.interrupts:
+        raise HTTPException(status_code=409, detail="No approval is pending for this conversation.")
+
     try:
         result = await app.state.graph.ainvoke(
             Command(resume={"decision": request.decision}),
@@ -124,10 +133,21 @@ async def approve(request: ApprovalRequest):
                 "approval": interrupts[0].value
             }
         messages = result.get("messages", [])
-        reply = messages[-1].content if messages else "Workflow resumed."
+        reply = message_text(messages[-1].content) if messages else "Workflow resumed."
         return {"thread_id": request.thread_id, "status": "completed", "reply": reply}
-    except Exception as error:
-        raise HTTPException(status_code=500, detail=f"Could not resume workflow: {error}")
+    except Exception:
+        logger.exception("Could not resume workflow")
+        raise HTTPException(status_code=500, detail="Could not resume workflow. Please try again.")
+
+def message_text(content) -> str:
+    """Flatten model output, which can be a string or a list of content blocks."""
+    if isinstance(content, str):
+        return content
+    return "".join(
+        block if isinstance(block, str) else block.get("text", "")
+        for block in content
+    )
+
 
 def find_tool(name: str):
     

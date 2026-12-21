@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 import yfinance as yf
 from mcp.server.fastmcp import FastMCP
 
+from src.reliability import call_with_retry, normalize_symbol
+
 mcp = FastMCP("StockMind Stock Data")
 
 def safe_json(data):
@@ -13,7 +15,7 @@ def safe_json(data):
 def search_companies(query: str) -> str:
     """Search for publicly traded companies by name or ticker symbol."""
     try:
-        result = yf.Search(query, max_results=8)
+        result = call_with_retry(lambda: yf.Search(query, max_results=8))
         quotes = []
         for item in result.quotes:
             quotes.append({
@@ -30,8 +32,9 @@ def search_companies(query: str) -> str:
 def get_stock_price(symbol: str) -> str:
     """Get the latest available quote and previous close for a ticker symbol."""
     try:
-        ticker = yf.Ticker(symbol.upper())
-        history = ticker.history(period="5d", interval="1d")
+        symbol = normalize_symbol(symbol)
+        ticker = yf.Ticker(symbol)
+        history = call_with_retry(lambda: ticker.history(period="5d", interval="1d"))
         if history.empty:
             return safe_json({"symbol": symbol.upper(), "error": "No price data found."})
 
@@ -47,7 +50,7 @@ def get_stock_price(symbol: str) -> str:
             "previous_close": previous_close,
             "change": change,
             "change_percent": percent,
-            "currency": ticker.fast_info.get("currency"),
+            "currency": call_with_retry(lambda: ticker.fast_info.get("currency")),
             "data_date": str(history.index[-1]),
             "source": "Yahoo Finance via yfinance",
             "note": "May be delayed; not guaranteed real-time."
@@ -59,7 +62,8 @@ def get_stock_price(symbol: str) -> str:
 def get_company_profile(symbol: str) -> str:
     """Get a company's business description, sector, industry, website and headquarters."""
     try:
-        info = yf.Ticker(symbol.upper()).get_info()
+        symbol = normalize_symbol(symbol)
+        info = call_with_retry(lambda: yf.Ticker(symbol).get_info())
         fields = [
             "symbol", "longName", "shortName", "longBusinessSummary", "sector",
             "industry", "website", "country", "city", "state", "fullTimeEmployees",
@@ -80,7 +84,8 @@ def get_company_profile(symbol: str) -> str:
 def get_company_fundamentals(symbol: str) -> str:
     """Get selected company financial metrics such as market cap, P/E, EPS and revenue."""
     try:
-        info = yf.Ticker(symbol.upper()).get_info()
+        symbol = normalize_symbol(symbol)
+        info = call_with_retry(lambda: yf.Ticker(symbol).get_info())
         fields = [
             "marketCap", "trailingPE", "forwardPE", "trailingEps", "forwardEps",
             "totalRevenue", "revenueGrowth", "grossMargins", "operatingMargins",
@@ -107,7 +112,10 @@ def get_stock_history(symbol: str, period: str = "6mo", interval: str = "1d") ->
     if period not in allowed_periods or interval not in allowed_intervals:
         return safe_json({"error": "Unsupported period or interval."})
     try:
-        history = yf.Ticker(symbol.upper()).history(period=period, interval=interval)
+        symbol = normalize_symbol(symbol)
+        history = call_with_retry(
+            lambda: yf.Ticker(symbol).history(period=period, interval=interval)
+        )
         if history.empty:
             return safe_json({"symbol": symbol.upper(), "error": "Historical data unavailable."})
         rows = []
@@ -131,7 +139,8 @@ def get_stock_history(symbol: str, period: str = "6mo", interval: str = "1d") ->
 def get_stock_news(symbol: str) -> str:
     """Get recent news headlines associated with a company ticker."""
     try:
-        news_items = yf.Ticker(symbol.upper()).news
+        symbol = normalize_symbol(symbol)
+        news_items = call_with_retry(lambda: yf.Ticker(symbol).news)
         articles = []
         for item in news_items[:10]:
             content = item.get("content", item)

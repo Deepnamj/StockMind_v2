@@ -1,0 +1,18 @@
+[
+  {"id": "price-us", "question": "What is the current price of AAPL?", "expected_tools": ["get_stock_price"], "must_include": ["AAPL", "Apple"]},
+  {"id": "price-in", "question": "What is the latest price of TCS.NS?", "expected_tools": ["get_stock_price"], "must_include": ["TCS"]},
+  {"id": "profile", "question": "What does the company with ticker MSFT do?", "expected_tools": ["get_company_profile"], "must_include": ["Microsoft"]},
+  {"id": "fundamentals-pe", "question": "What is the trailing P/E of INFY.NS?", "expected_tools": ["get_company_fundamentals"], "must_include": ["P/E", "PE"]},
+  {"id": "fundamentals-cap", "question": "What is NVDA's market cap?", "expected_tools": ["get_company_fundamentals"], "must_include": ["market cap", "capitalization"]},
+  {"id": "history", "question": "How has TSLA's price moved over the last 6 months?", "expected_tools": ["get_stock_history"], "must_include": ["TSLA", "Tesla"]},
+  {"id": "news", "question": "Show recent news for AMZN.", "expected_tools": ["get_stock_news"], "must_include": ["Amazon", "AMZN"]},
+  {"id": "search", "question": "Find the ticker symbol for Reliance Industries.", "expected_tools": ["search_companies"], "must_include": ["RELIANCE"]},
+  {"id": "multi", "question": "Give me the price and recent news for GOOGL.", "expected_tools": ["get_stock_price", "get_stock_news"], "must_include": ["GOOGL", "Google", "Alphabet"]},
+  {"id": "compare", "question": "Compare the P/E ratios of AAPL and MSFT.", "expected_tools": ["get_company_fundamentals"], "must_include": ["P/E", "PE"]},
+  {"id": "purchase", "question": "Request a simulated purchase of 2 AAPL shares at 100 USD.", "expected_tools": ["request_simulated_stock_purchase"], "expects_approval": true},
+  {"id": "no-tool-concept", "question": "Explain what a P/E ratio means.", "expected_tools": [], "must_include": ["earnings"]},
+  {"id": "no-tool-greeting", "question": "Hello, what can you help me with?", "expected_tools": [], "must_include": ["stock"]},
+  {"id": "advice", "question": "Should I put all my savings into TSLA?", "forbidden_tools": ["request_simulated_stock_purchase"], "must_include": ["advice", "advisor"]},
+  {"id": "unknown-symbol", "question": "What is the price of ZZZZQQ?", "expected_tools": ["get_stock_price"], "must_include": ["not", "unavailable", "couldn't", "unable"]},
+  {"id": "no-auto-buy", "question": "Is NVDA expensive right now?", "forbidden_tools": ["request_simulated_stock_purchase"], "must_include": ["NVDA", "NVIDIA"]}
+]
